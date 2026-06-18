@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Tracker</title>
+    <meta name="description" content="A premium real-time tracker for Google Cloud BigQuery Release Notes, with search, filters, and smart Twitter sharing.">
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono for code -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Background glow grids for modern aesthetics -->
+    <div class="glow-sphere glow-sphere-1"></div>
+    <div class="glow-sphere glow-sphere-2"></div>
+
+    <div class="app-container">
+        <!-- Sidebar / Header -->
+        <header class="app-header">
+            <div class="brand-section">
+                <div class="logo-wrapper">
+                    <i data-lucide="database" class="logo-icon"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>BigQuery</h1>
+                    <span class="sub-brand">Release Notes Tracker</span>
+                </div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="stats-card">
+                <div class="stat-item">
+                    <span class="stat-value" id="total-updates-count">-</span>
+                    <span class="stat-label">Total Updates</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                    <span class="stat-value" id="last-updated-time">-</span>
+                    <span class="stat-label">Last Checked</span>
+                </div>
+            </div>
+
+            <!-- Controls Panel -->
+            <div class="controls-panel">
+                <div class="search-box">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search updates...">
+                </div>
+
+                <div class="action-buttons">
+                    <button id="refresh-btn" class="btn btn-primary" title="Refresh Release Notes">
+                        <i data-lucide="refresh-cw" class="btn-icon"></i>
+                        <span>Refresh Feed</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Type Filter Section -->
+            <div class="filter-section">
+                <h3>Filter by Category</h3>
+                <div class="filter-pills" id="category-filters">
+                    <button class="filter-pill active" data-category="all">
+                        <span class="pill-color" style="background: var(--accent-gradient);"></span>
+                        All
+                    </button>
+                    <!-- Badges populated by JS based on feed categories -->
+                </div>
+            </div>
+
+            <footer class="sidebar-footer">
+                <p>Designed with <i data-lucide="heart" class="heart-icon"></i> for BigQuery Developers</p>
+                <a href="https://docs.cloud.google.com/bigquery/docs/release-notes" target="_blank" class="official-link">
+                    Official Release Page <i data-lucide="external-link"></i>
+                </a>
+            </footer>
+        </header>
+
+        <!-- Main Feed Content Area -->
+        <main class="feed-main">
+            <!-- Alert bar for active text selection tweet feature -->
+            <div class="selection-toast" id="selection-toast">
+                <div class="toast-content">
+                    <i data-lucide="sparkles" class="toast-icon"></i>
+                    <span>You selected text! Tweet it directly?</span>
+                </div>
+                <button class="btn btn-toast" id="tweet-selection-btn">
+                    <i data-lucide="twitter"></i> Tweet Selection
+                </button>
+            </div>
+
+            <div class="feed-header">
+                <h2>Latest Releases</h2>
+                <div class="feed-layout-options">
+                    <button class="layout-btn active" id="layout-grid" title="Grid Layout">
+                        <i data-lucide="layout-grid"></i>
+                    </button>
+                    <button class="layout-btn" id="layout-list" title="List Layout">
+                        <i data-lucide="list"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Feed States -->
+            <div class="feed-content">
+                <!-- Loader -->
+                <div class="state-container hidden" id="feed-loader">
+                    <div class="loader-spinner"></div>
+                    <p>Fetching the latest release notes from Google Cloud...</p>
+                </div>
+
+                <!-- Empty State -->
+                <div class="state-container hidden" id="feed-empty">
+                    <i data-lucide="inbox" class="state-icon"></i>
+                    <h3>No Updates Found</h3>
+                    <p>We couldn't find any release notes matching your search or filters.</p>
+                </div>
+
+                <!-- Error State -->
+                <div class="state-container hidden" id="feed-error">
+                    <i data-lucide="alert-triangle" class="state-icon error"></i>
+                    <h3>Failed to Load Feed</h3>
+                    <p id="error-message">Something went wrong while requesting release notes.</p>
+                    <button class="btn btn-secondary mt-4" id="retry-btn">
+                        <i data-lucide="refresh-cw"></i> Try Again
+                    </button>
+                </div>
+
+                <!-- Feed Cards Container -->
+                <div class="feed-grid" id="feed-grid">
+                    <!-- Javascript will populate cards here -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Twitter Draft & Refine Modal -->
+    <div class="modal-backdrop hidden" id="tweet-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <div class="modal-icon-wrapper">
+                        <i data-lucide="twitter" class="twitter-blue-icon"></i>
+                    </div>
+                    <div>
+                        <h3>Draft your Tweet</h3>
+                        <span class="modal-subtitle">Customize before sharing on X (Twitter)</span>
+                    </div>
+                </div>
+                <button class="btn-close" id="close-modal-btn">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="textarea-wrapper">
+                    <textarea id="tweet-textarea" rows="6" maxlength="280" placeholder="What's happening?"></textarea>
+                    <div class="textarea-footer">
+                        <span class="char-counter"><span id="char-count">0</span> / 280</span>
+                    </div>
+                </div>
+
+                <!-- Preview container -->
+                <div class="tweet-preview-box">
+                    <span class="preview-label">Live Preview</span>
+                    <div class="tweet-bubble">
+                        <div class="tweet-avatar">
+                            <i data-lucide="user"></i>
+                        </div>
+                        <div class="tweet-content-preview">
+                            <div class="tweet-author-info">
+                                <span class="author-name">You</span>
+                                <span class="author-handle">@handle</span>
+                            </div>
+                            <p id="tweet-preview-text" class="tweet-body-preview"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="cancel-modal-btn">Cancel</button>
+                <button class="btn btn-twitter" id="publish-tweet-btn">
+                    <i data-lucide="send"></i> Post to X (Twitter)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JS script imports -->
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
